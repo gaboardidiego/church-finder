@@ -50,7 +50,7 @@ def test_start_session_rejects_missing_parameters():
 
 def test_start_session_retries_navigation_timeouts(monkeypatch, caplog):
     page = MagicMock()
-    page.goto.side_effect = [TimeoutError("slow"), TimeoutError("slow"), None]
+    page.goto.side_effect = [TimeoutError("slow")] * 4 + [None]
     page.locator.return_value.is_visible.return_value = False
     page.content.return_value = (
         "gottesdienstsuche_search_popup.siteswift?so=all&do=all&c=getfind&s=123&t=abc123"
@@ -64,9 +64,9 @@ def test_start_session_retries_navigation_timeouts(monkeypatch, caplog):
         == [
             call(SOURCE, wait_until="domcontentloaded", timeout=60000),
         ]
-        * 3
+        * 5
     )
-    assert delays == [2, 4]
+    assert delays == [2, 4, 8, 16]
     assert "retrying" in caplog.text
 
 
@@ -77,7 +77,7 @@ def test_start_session_raises_after_navigation_timeout_retries(monkeypatch):
 
     with pytest.raises(TimeoutError, match="slow"):
         start_session(page)
-    assert page.goto.call_count == 3
+    assert page.goto.call_count == 5
     page.locator.assert_not_called()
 
 
