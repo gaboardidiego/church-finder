@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import time
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from .config import LOG, SOURCE
@@ -14,8 +15,11 @@ def start_session(page) -> tuple[str, str]:
         try:
             page.goto(SOURCE, wait_until="domcontentloaded", timeout=60000)
             break
-        except PlaywrightTimeoutError:
-            if attempt == 4:
+        except PlaywrightError as error:
+            if (
+                not isinstance(error, PlaywrightTimeoutError)
+                and not re.search(r"\bnet::ERR_CONNECTION_TIMED_OUT\b", str(error))
+            ) or attempt == 4:
                 raise
             delay = 2 ** (attempt + 1)
             LOG.warning(

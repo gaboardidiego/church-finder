@@ -48,9 +48,16 @@ def test_start_session_rejects_missing_parameters():
         start_session(page)
 
 
-def test_start_session_retries_navigation_timeouts(monkeypatch, caplog):
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("slow"),
+        Error(f"Page.goto: net::ERR_CONNECTION_TIMED_OUT at {SOURCE}"),
+    ],
+)
+def test_start_session_retries_navigation_timeouts(monkeypatch, caplog, error):
     page = MagicMock()
-    page.goto.side_effect = [TimeoutError("slow")] * 4 + [None]
+    page.goto.side_effect = [error] * 4 + [None]
     page.locator.return_value.is_visible.return_value = False
     page.content.return_value = (
         "gottesdienstsuche_search_popup.siteswift?so=all&do=all&c=getfind&s=123&t=abc123"
@@ -70,12 +77,19 @@ def test_start_session_retries_navigation_timeouts(monkeypatch, caplog):
     assert "retrying" in caplog.text
 
 
-def test_start_session_raises_after_navigation_timeout_retries(monkeypatch):
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("slow"),
+        Error(f"Page.goto: net::ERR_CONNECTION_TIMED_OUT at {SOURCE}"),
+    ],
+)
+def test_start_session_raises_after_navigation_timeout_retries(monkeypatch, error):
     page = MagicMock()
-    page.goto.side_effect = TimeoutError("slow")
+    page.goto.side_effect = error
     monkeypatch.setattr("church_finder_scraper.austria.browser.time.sleep", lambda _: None)
 
-    with pytest.raises(TimeoutError, match="slow"):
+    with pytest.raises(type(error), match=str(error)):
         start_session(page)
     assert page.goto.call_count == 5
     page.locator.assert_not_called()
